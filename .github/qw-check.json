@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "repo": "quirewise-shaping",
+  "package": "shaping",
+  "optional": {
+    "performance-observation": "off",
+    "extended-samples": "off"
+  }
+}
