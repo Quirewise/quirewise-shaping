@@ -215,30 +215,30 @@ QwsStatus qws_shape_truetype_run(const uint32_t *s, size_t count,
     gsub = qws_sfnt(font, "GSUB");
     while (i < *out_count) {
         QwsGlyph *g = out + i;
-        size_t first = g->source_first, end = i + 1, n;
+        size_t first = g->source_first, end = i + 1, n, j;
         uint32_t cp = s[first];
         while (end < *out_count && out[end].source_first == first) ++end;
         n = end - i;
         if (cp >= 0x600 && cp <= 0x6FF) {
             const QwsJoining *letter = qws_letter(cp);
             uint32_t pair = qws_lam_alef(cp);
-            size_t lam = first, joined_count = 0, j;
+            size_t lam = first, joined_count = 0;
             while (lam && qwu_canonical_combining_class(s[lam - 1])) --lam;
-            if (pair && lam && s[lam - 1] == 0x644 && g->source_count == 1 &&
+            if (pair && lam && s[lam - 1] == 0x644 && g->source_count == n &&
                 end < *out_count && out[end].source_first == lam - 1 &&
                 out[end].source_count == first - lam + 1) {
-                size_t len = out[end].source_count;
+                size_t len = out[end].source_count, total = len + n;
                 int joined = qws_neighbor(s, count, lam - 1, 1);
                 joined_count = qws_join_pair(font, gsub, g, out + end, joined, advance);
                 if (!joined_count && qws_try_scalar(g, pair + (uint32_t)joined, lookup, user))
                     joined_count = 1;
                 if (joined_count) {
                     if (joined_count == 1) {
-                        memmove(g + 1, g + 2, (len - 1) * sizeof(*g));
-                        n = len;
+                        memmove(g + n, g + n + 1, (len - 1) * sizeof(*g));
+                        n = total - 1;
                         for (j = 0; j < n; ++j) {
                             g[j].source_first = (uint32_t)(lam - 1);
-                            g[j].source_count = (uint32_t)(len + 1);
+                            g[j].source_count = (uint32_t)total;
                         }
                     } else n += len;
                     end += len;
@@ -249,13 +249,6 @@ QwsStatus qws_shape_truetype_run(const uint32_t *s, size_t count,
                 if (letter->form[2] && qws_neighbor(s, count, first, 0)) form += 2;
                 if (!qws_arabic_form(font, gsub, g, form, advance))
                     (void)qws_try_scalar(g, letter->form[form], lookup, user);
-            }
-            /* Join controls affect adjacent forms but have no visible ink. */
-            for (j = 0; j < n; ++j) {
-                if (qwu_is_join_control(g[j].scalar)) {
-                    g[j].gid = lookup(user, ' ', &g[j].advance);
-                    g[j].advance = 0;
-                }
             }
             if (g->rtl && n > 1 && joined_count != 2) {
                 QwsGlyph base = g[0];
@@ -268,6 +261,14 @@ QwsStatus qws_shape_truetype_run(const uint32_t *s, size_t count,
             uint32_t norm[32];
             if (qwu_nfc_normalize(s + first, n, norm, 32) == 1 &&
                 qws_try_scalar(g, norm[0], lookup, user)) n = 1;
+        }
+        /* A join control may be isolated or attached to any script. Its
+         * diagnostic outline must never be painted as ordinary text. */
+        for (j = 0; j < n; ++j) {
+            if (qwu_is_join_control(g[j].scalar)) {
+                g[j].gid = lookup(user, ' ', &g[j].advance);
+                g[j].advance = 0;
+            }
         }
         if (used != i) memmove(out + used, g, n * sizeof(*g));
         used += n;
