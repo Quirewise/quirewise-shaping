@@ -555,7 +555,56 @@ static void test_forward_run(void) {
     CHECK(qws_shape_run(NULL, 0, NULL, NULL, work, NULL, &n) == QWS_OK && !n);
 }
 
+static uint16_t test_advance(const uint8_t *bytes, size_t size, uint32_t gid) {
+    (void)bytes; (void)size; (void)gid;
+    return 500;
+}
+
+static void test_font_run(void) {
+    const uint32_t joined[] = {0x633, 0x644, 0x627, 0x645};
+    const uint32_t blocked[] = {0x628, 0x200C, 0x628};
+    const uint32_t controls[] = {0x200D, 'A', 0x200C, 'B'};
+    const uint32_t vocalized[] = {0x644, 0x64E, 0x627, 0x64F};
+    const uint32_t marked[] = {'e', 0x301, 'a', 0x300};
+    const uint32_t indic[] = {0x915, 0x94D, 0x937, 0x93F};
+    const uint8_t truncated[28] = {0,1,0,0,0,1,0,0,0,0,0,0,'G','S','U','B',
+                                  0,0,0,0,255,255,255,255,0,0,0,80};
+    QwsCluster clusters[4];
+    QwsGlyph g[4];
+    uint32_t order[4], words[8];
+    size_t offsets[5], n = 0;
+    QwsShapeWork w = {offsets, clusters, order, words};
+    CHECK(qws_shape_truetype_run(joined, 4, map_glyph, NULL, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK);
+    CHECK(n == 3 && g[0].scalar == 0xFEE1 && g[1].scalar == 0xFEFC && g[2].scalar == 0xFEB3);
+    CHECK(g[1].rtl && g[1].source_first == 1 && g[1].source_count == 2);
+    CHECK(qws_shape_truetype_run(joined, 4, map_glyph, &n, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK);
+    CHECK(n == 4 && g[0].scalar == 0x645 && g[3].scalar == 0x633);
+    CHECK(qws_shape_truetype_run(blocked, 3, map_glyph, NULL, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK);
+    CHECK(n == 3 && g[0].scalar == 0xFE8F && g[2].scalar == 0xFE8F);
+    CHECK(g[1].scalar == 0x200C && g[1].gid == ' ' + 1 && g[1].advance == 0);
+    CHECK(qws_shape_truetype_run(vocalized, 4, map_glyph, NULL, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK && n == 3);
+    CHECK(g[0].scalar == 0x64F && g[1].scalar == 0x64E && g[2].scalar == 0xFEFB);
+    CHECK(g[0].source_count == 4 && g[1].source_count == 4 && g[2].source_first == 0);
+    CHECK(qws_shape_truetype_run(controls, 4, map_glyph, NULL, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK && n == 4);
+    CHECK(g[0].gid == ' ' + 1 && g[0].advance == 0 && g[0].source_first == 0);
+    CHECK(g[2].gid == ' ' + 1 && g[2].advance == 0 && g[2].source_first == 1);
+    CHECK(qws_shape_truetype_run(marked, 4, map_glyph, NULL, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK);
+    CHECK(n == 2 && g[0].scalar == 0xE9 && g[1].scalar == 0xE0);
+    CHECK(g[1].source_first == 2 && g[1].source_count == 2);
+    CHECK(qws_shape_truetype_run(indic, 4, map_glyph, NULL, truncated, sizeof(truncated),
+                                 test_advance, w, g, &n) == QWS_OK && n == 4);
+    CHECK(qws_shape_truetype_run(joined, 4, map_glyph, NULL, NULL, 0,
+                                 test_advance, w, g, &n) == QWS_E_INVALID_ARGUMENT && n == 0);
+}
+
 int main(void) {
+    test_font_run();
     test_forward_run();
     test_basic_and_validation();
     test_bidi_runs();

@@ -9,6 +9,9 @@ pre-base vowel-sign move extracted from the PDF complex-text producer.
 - `qws_shape_run` maps logical text to horizontal glyphs with source ranges,
   caller-supplied advances, basic Latin ligatures, Indic pre-base placement
   and bidirectional cluster order. See [docs/API.md](docs/API.md).
+- The additional font-backed run API accepts a borrowed TrueType face.
+  It supports canonical composition, Arabic joining and a bounded subset
+  of Devanagari substitutions. See the API notes for lookup limits.
 - Public header: `include/quirewise/shaping/shaping.h`; target
   `Quirewise::Shaping`; library `quirewise_shaping`.
 - No PDF/core types, allocator, report object or global state. All buffers

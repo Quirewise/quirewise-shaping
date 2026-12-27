@@ -787,3 +787,6 @@ QwsStatus qws_shape_run(const uint32_t *scalars, size_t count,
     *out_count = written;
     return QWS_OK;
 }
+
+#include "opentype.h"
+#include "contextual.h"
