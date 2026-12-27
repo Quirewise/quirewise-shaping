@@ -134,6 +134,16 @@ QWS_API QwsStatus qws_shape_run(const uint32_t *scalars, size_t count,
                                 QwsShapeWork work, QwsGlyph *out,
                                 size_t *out_count);
 
+/* Font-backed extension with the same scratch bounds and source ranges.
+ * Both callbacks refer to the supplied SFNT face. The advance callback
+ * measures substituted glyph IDs in units of 1/1000 em. */
+typedef uint16_t (*QwsGlyphAdvance)(const uint8_t *data, size_t size, uint32_t gid);
+QWS_API QwsStatus qws_shape_truetype_run(const uint32_t *scalars, size_t count,
+                                         QwsGlyphLookup lookup, void *user,
+                                         const uint8_t *data, size_t size,
+                                         QwsGlyphAdvance advance, QwsShapeWork work,
+                                         QwsGlyph *out, size_t *out_count);
+
 /*
  * Orders painted clusters into reading order per line run.
  *

@@ -129,6 +129,20 @@ range, chosen scalar, direction parity, glyph ID and advance in 1/1000 em.
 There is no GSUB/GPOS interpretation, Arabic joining, mark positioning or
 explicit embedding/isolate support.
 
+The additional `qws_shape_truetype_run` entry point accepts an SFNT byte span,
+the same scalar lookup, and a glyph-advance callback for the same face. It
+keeps original scalar ranges when composing a grapheme to one NFC scalar,
+joining Arabic letters or forming a lam-alef pair. It prefers the face's
+Arabic single substitutions and falls back to mapped presentation forms.
+For Devanagari it consults the default `dev2` language system, moves the
+short i sign within its cluster and applies a bounded subset of nukt, akhn,
+half, cjct and pres. Supported lookups include single substitutions,
+ligatures and format 3 chaining with one input and one nested single
+substitution, including extension wrappers. Other lookups are ignored.
+This is partial support. It does not interpret GPOS or all lookup flags,
+shape across clusters in Indic scripts, or position marks. The Devanagari
+pass is limited to 64 glyphs per cluster. No font or callback is retained.
+
 For n scalars, pass n output slots and disjoint `QwsShapeWork` arrays of n+1
 size_t boundaries, n QwsCluster records, n uint32_t indices and 2n uint32_t
 words. The returned count is at most n. Empty input requires only out_count.
